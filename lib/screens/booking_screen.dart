@@ -95,6 +95,7 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _error;
   bool _creating = false;
   bool _requiresPrepayment = true;
+  bool _requiresPrepaymentTouched = false;
   XFile? _beforePhoto;
   XFile? _afterPhoto;
 
@@ -176,10 +177,12 @@ class _BookingScreenState extends State<BookingScreen> {
       });
       _createdClientRecords.insert(0, created);
       _clientId = id;
-      _requiresPrepayment = !_BookingReferences._boolValue(
-        created,
-        const ['prepayment_exempt'],
-      );
+      if (!_requiresPrepaymentTouched) {
+        _requiresPrepayment = !_BookingReferences._boolValue(
+          created,
+          const ['prepayment_exempt'],
+        );
+      }
       _references = _loadReferences();
       _error = null;
     });
@@ -583,7 +586,9 @@ class _BookingScreenState extends State<BookingScreen> {
                 onClientChanged: (value) => setState(() {
                   _clientId = value;
                   final client = refs.optionById(refs.clientOptions, value);
-                  _requiresPrepayment = !(client?.prepaymentExempt ?? false);
+                  if (!_requiresPrepaymentTouched) {
+                    _requiresPrepayment = !(client?.prepaymentExempt ?? false);
+                  }
                   _rewardRuleId = null;
                   _clientRewardsClientId = null;
                 }),
@@ -639,6 +644,7 @@ class _BookingScreenState extends State<BookingScreen> {
                 }),
                 onRequiresPrepaymentChanged: (value) => setState(() {
                   _requiresPrepayment = value;
+                  _requiresPrepaymentTouched = true;
                 }),
                 onRewardChanged: (value) => setState(() {
                   _rewardRuleId = value;

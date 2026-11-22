@@ -1,7 +1,27 @@
-const appVersionName = '0.1.60';
-const appVersionBuild = 61;
+const appVersionName = '0.1.62';
+const appVersionBuild = 63;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.62',
+    build: 63,
+    changesRu: [
+      'Исправлено: переключатель «Требовать предоплату» в форме записи сбрасывался обратно при выборе или создании клиента, даже если его уже отключили вручную — из-за этого запись без предоплаты могла сама отмениться через 30 минут.'
+    ],
+    changesEs: [
+      'Arreglado: el interruptor «Requerir prepago» del formulario de reserva volvía a activarse al elegir o crear un cliente, aunque se hubiera desactivado a mano — por eso una reserva pensada sin prepago podia cancelarse sola a los 30 minutos.'
+    ],
+  ),
+  AppChangeLogEntry(
+    version: '0.1.61',
+    build: 62,
+    changesRu: [
+      'Лист ожидания: добавлена опция «Любой сотрудник» — можно не привязываться к конкретному мастеру.'
+    ],
+    changesEs: [
+      'Lista de espera: nueva opción «Cualquiera» para no limitarse a un empleado concreto.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.60',
     build: 61,
