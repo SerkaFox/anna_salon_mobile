@@ -1,7 +1,17 @@
-const appVersionName = '0.1.63';
-const appVersionBuild = 64;
+const appVersionName = '0.1.64';
+const appVersionBuild = 65;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.64',
+    build: 65,
+    changesRu: [
+      'В карточке записи теперь также видно, когда она была изменена в последний раз (для действующих записей).'
+    ],
+    changesEs: [
+      'La ficha de la reserva ahora también muestra cuándo se modificó por última vez (para reservas activas).'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.63',
     build: 64,

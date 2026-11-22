@@ -241,6 +241,7 @@ class AppLocalizations {
         'Без ссылки · запись сразу подтверждена, оплата в салоне.',
     'Prepago': 'Предоплата',
     'Creada el': 'Создана',
+    'Modificada el': 'Изменена',
     'Anulada el': 'Отменена',
     'aprox.': 'примерно',
     'Limite de prepago': 'Предоплатить до',
