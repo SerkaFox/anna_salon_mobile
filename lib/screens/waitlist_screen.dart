@@ -349,10 +349,16 @@ class _WaitlistCreateSheetState extends State<_WaitlistCreateSheet> {
             }
             final clients = snapshot.data![0].items;
             final services = snapshot.data![1].items;
-            final employees = snapshot.data![2].items.where((employee) {
-              return _serviceId == null ||
-                  _employeeSupports(employee, _serviceId!);
-            }).toList();
+            final employees = <ApiRecord>[
+              ApiRecord({
+                'id': '',
+                'full_name': ru ? 'Любой сотрудник' : 'Cualquiera',
+              }),
+              ...snapshot.data![2].items.where((employee) {
+                return _serviceId == null ||
+                    _employeeSupports(employee, _serviceId!);
+              }),
+            ];
             return SingleChildScrollView(
               child: Form(
                 key: _formKey,
