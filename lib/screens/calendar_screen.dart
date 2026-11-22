@@ -4740,12 +4740,11 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
                     t.tr('Creada el'),
                     _formatDateTime(booking.createdAt, t.locale.languageCode)),
                 if (booking.status != 'cancelled' &&
-                    booking.updatedAt != null &&
-                    booking.updatedAt != booking.createdAt)
+                    booking.lastEditedAt != null)
                   _DetailRow(
                       t.tr('Modificada el'),
                       _formatDateTime(
-                          booking.updatedAt, t.locale.languageCode)),
+                          booking.lastEditedAt, t.locale.languageCode)),
                 if (booking.status == 'cancelled' &&
                     booking.cancellationRecordedAt != null)
                   _DetailRow(
@@ -5515,6 +5514,7 @@ class _BookingView {
     this.sourceColor,
     this.createdAt,
     this.updatedAt,
+    this.lastEditedAt,
     this.cancellationRecordedAt,
     this.cancellationDateIsEstimated = false,
   });
@@ -5548,6 +5548,7 @@ class _BookingView {
   final String? sourceColor;
   final String? createdAt;
   final String? updatedAt;
+  final String? lastEditedAt;
   final String? cancellationRecordedAt;
   final bool cancellationDateIsEstimated;
   final Color employeeColor;
@@ -5682,6 +5683,7 @@ class _BookingView {
       sourceColor: record.valueAsText('source_color'),
       createdAt: record.valueAsText('created_at'),
       updatedAt: record.valueAsText('updated_at'),
+      lastEditedAt: record.valueAsText('last_edited_at'),
       cancellationRecordedAt: record.valueAsText('cancellation_recorded_at'),
       cancellationDateIsEstimated:
           record.data['cancellation_date_is_estimated'] == true,

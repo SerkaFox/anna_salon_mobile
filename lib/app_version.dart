@@ -1,7 +1,17 @@
-const appVersionName = '0.1.64';
-const appVersionBuild = 65;
+const appVersionName = '0.1.65';
+const appVersionBuild = 66;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.65',
+    build: 66,
+    changesRu: [
+      'Исправлено: «Модифицирована» показывалась у записей, которые на самом деле никто не трогал — срабатывала на автоматические действия системы (авто-подтверждение присутствия, автозакрытие прошедших записей). Теперь показывает только настоящее изменение сотрудником или клиентом.'
+    ],
+    changesEs: [
+      'Arreglado: "Modificada el" aparecía en reservas que nadie había tocado — se disparaba con acciones automáticas del sistema (auto-confirmación de asistencia, cierre automático de reservas pasadas). Ahora solo refleja un cambio real hecho por el personal o el cliente.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.64',
     build: 65,
