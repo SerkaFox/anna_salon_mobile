@@ -4736,6 +4736,19 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
                 _DetailRow(t.tr('Fin'),
                     _formatDateTime(_displayEndAt, t.locale.languageCode)),
                 _DetailRow(t.tr('Estado'), booking.statusLabel),
+                _DetailRow(
+                    t.tr('Creada el'),
+                    _formatDateTime(booking.createdAt, t.locale.languageCode)),
+                if (booking.status == 'cancelled' &&
+                    booking.cancellationRecordedAt != null)
+                  _DetailRow(
+                      t.tr('Anulada el'),
+                      (_formatDateTime(booking.cancellationRecordedAt,
+                                  t.locale.languageCode) ??
+                              '') +
+                          (booking.cancellationDateIsEstimated
+                              ? ' (${t.tr('aprox.')})'
+                              : '')),
                 _DetailRow(t.tr('Pago'), booking.paymentStateLabel),
                 _DetailRow(t.tr('Prepago'), booking.prepaymentStateLabel),
                 if (booking.prepaymentState != 'paid' &&
@@ -5493,6 +5506,9 @@ class _BookingView {
     this.durationSnapshot,
     this.serviceColor,
     this.sourceColor,
+    this.createdAt,
+    this.cancellationRecordedAt,
+    this.cancellationDateIsEstimated = false,
   });
 
   final ApiRecord record;
@@ -5522,6 +5538,9 @@ class _BookingView {
   final String? durationSnapshot;
   final String? serviceColor;
   final String? sourceColor;
+  final String? createdAt;
+  final String? cancellationRecordedAt;
+  final bool cancellationDateIsEstimated;
   final Color employeeColor;
 
   String? get timeRange {
@@ -5652,6 +5671,10 @@ class _BookingView {
       serviceColor: record.valueAsText('service_color') ??
           (serviceId == null ? null : serviceColorCache[serviceId]),
       sourceColor: record.valueAsText('source_color'),
+      createdAt: record.valueAsText('created_at'),
+      cancellationRecordedAt: record.valueAsText('cancellation_recorded_at'),
+      cancellationDateIsEstimated:
+          record.data['cancellation_date_is_estimated'] == true,
       employeeColor: employeeColor,
     );
   }

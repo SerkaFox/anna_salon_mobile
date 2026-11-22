@@ -1,7 +1,17 @@
-const appVersionName = '0.1.62';
-const appVersionBuild = 63;
+const appVersionName = '0.1.63';
+const appVersionBuild = 64;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.63',
+    build: 64,
+    changesRu: [
+      'В карточке записи теперь видно, когда она была создана, а для отменённых — когда и когда отменена.'
+    ],
+    changesEs: [
+      'La ficha de la reserva ahora muestra cuándo se creó, y si está anulada, cuándo se anuló.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.62',
     build: 63,

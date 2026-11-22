@@ -240,6 +240,9 @@ class AppLocalizations {
     'Sin enlace · la cita queda confirmada y se paga en el salon.':
         'Без ссылки · запись сразу подтверждена, оплата в салоне.',
     'Prepago': 'Предоплата',
+    'Creada el': 'Создана',
+    'Anulada el': 'Отменена',
+    'aprox.': 'примерно',
     'Limite de prepago': 'Предоплатить до',
     'No requerir prepago · pago en el salon':
         'Не требовать предоплату · оплата на месте',
