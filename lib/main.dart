@@ -98,17 +98,11 @@ class _AnnaSalonAppState extends State<AnnaSalonApp> {
       _openPushBooking(event);
       return;
     }
-    final context = _navigatorKey.currentContext;
-    if (context == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(event.body.isEmpty ? event.title : event.body),
-        action: SnackBarAction(
-          label: _settings.languageCode == 'ru' ? 'Открыть' : 'Abrir',
-          onPressed: () => _openPushBooking(event),
-        ),
-      ),
-    );
+    // Foreground pushes used to pop an in-app SnackBar here, but it sat on
+    // top of the bottom nav bar and blocked whatever the person was doing
+    // (e.g. right after creating a booking themselves). The OS notification
+    // still reaches the notification shade on its own; nothing else to do
+    // while the app is open and in the foreground.
   }
 
   void _openPushBooking(PushBookingEvent event) {

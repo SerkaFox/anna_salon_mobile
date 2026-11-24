@@ -1,7 +1,17 @@
-const appVersionName = '0.1.65';
-const appVersionBuild = 66;
+const appVersionName = '0.1.66';
+const appVersionBuild = 67;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.66',
+    build: 67,
+    changesRu: [
+      'Убрано всплывающее окно о новой записи, которое перекрывало низ экрана и мешало работать сразу после создания записи. Уведомление по-прежнему приходит в шторку уведомлений.'
+    ],
+    changesEs: [
+      'Quitado el aviso emergente de nueva reserva que tapaba la parte baja de la pantalla justo después de crear una reserva. La notificación sigue llegando a la barra de notificaciones.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.65',
     build: 66,
