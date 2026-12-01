@@ -1,7 +1,17 @@
-const appVersionName = '0.1.66';
-const appVersionBuild = 67;
+const appVersionName = '0.1.67';
+const appVersionBuild = 68;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.67',
+    build: 68,
+    changesRu: [
+      'При переносе записи из визита с несколькими услугами теперь спрашивает: перенести только эту услугу или весь визит целиком.'
+    ],
+    changesEs: [
+      'Al mover una reserva de una cita con varios servicios, ahora pregunta si se mueve solo esta o toda la cita.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.66',
     build: 67,

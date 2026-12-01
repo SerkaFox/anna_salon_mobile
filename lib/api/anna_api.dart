@@ -8,11 +8,19 @@ import 'package:intl/intl.dart';
 import '../models/api_record.dart';
 
 class AnnaApiException implements Exception {
-  AnnaApiException(this.message, {this.statusCode, this.body});
+  AnnaApiException(
+    this.message, {
+    this.statusCode,
+    this.body,
+    this.headers = const {},
+  });
 
   final String message;
   final int? statusCode;
   final String? body;
+
+  /// Response headers (lower-case names), e.g. x-booking-group-move.
+  final Map<String, String> headers;
 
   @override
   String toString() => message;
@@ -777,6 +785,7 @@ class AnnaApi {
         'API request failed with HTTP ${response.statusCode}.',
         statusCode: response.statusCode,
         body: body,
+        headers: response.headers,
       );
     }
     if (body.trim().isEmpty) return <String, dynamic>{};

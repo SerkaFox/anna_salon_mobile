@@ -833,7 +833,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
         );
         return;
       }
-      await widget.api.rescheduleBooking(bookingId, reschedulePayload);
+      if (!mounted) return;
+      await sendWithGroupMoveChoice(
+        context,
+        reschedulePayload,
+        (payload) => widget.api.rescheduleBooking(bookingId, payload),
+      );
       if (!mounted) return;
       final refreshed = _loadVisibleDays();
       setState(() {
@@ -855,6 +860,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 'Reserva reprogramada. Actualiza el calendario si no aparece en el nuevo horario.',
               ),
       );
+    } on GroupMoveCancelled {
+      return;
     } on AnnaApiException catch (error) {
       if (!mounted) return;
       _showCalendarMessage(context, _apiErrorText(error));
@@ -3422,7 +3429,11 @@ class _BookingEditSheetState extends State<_BookingEditSheet> {
       if (widget.onRestored != null) {
         await widget.api.restoreBooking(id, payload);
       } else {
-        await widget.api.updateBooking(id, payload);
+        await sendWithGroupMoveChoice(
+          context,
+          payload,
+          (data) => widget.api.updateBooking(id, data),
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -3438,6 +3449,8 @@ class _BookingEditSheetState extends State<_BookingEditSheet> {
               Text(AppLocalizations.of(context).tr('Reserva actualizada.')),
         ),
       );
+    } on GroupMoveCancelled {
+      // The user closed the "move the whole visit?" question: keep the form.
     } on AnnaApiException catch (error) {
       if (mounted) setState(() => _error = _apiErrorText(error));
     } finally {
@@ -4296,6 +4309,8 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
       final onChanged = widget.onChanged;
       Navigator.of(context).pop();
       await onChanged();
+    } on GroupMoveCancelled {
+      // The user closed the "move the whole visit?" question: stay here.
     } on AnnaApiException catch (error) {
       if (mounted) setState(() => _error = _apiErrorText(error));
     } finally {
@@ -4683,7 +4698,12 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
 
     await _runAction(() async {
       await widget.api.checkAvailability(availabilityPayload);
-      await widget.api.rescheduleBooking(id, reschedulePayload);
+      if (!mounted) return;
+      await sendWithGroupMoveChoice(
+        context,
+        reschedulePayload,
+        (payload) => widget.api.rescheduleBooking(id, payload),
+      );
     });
   }
 

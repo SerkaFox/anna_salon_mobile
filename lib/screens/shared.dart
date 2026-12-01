@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../api/anna_api.dart';
+import '../l10n/app_localizations.dart';
 import '../models/api_record.dart';
 import '../theme/app_theme.dart';
 
@@ -523,5 +524,66 @@ class _KeyValue extends StatelessWidget {
         Text(text, style: Theme.of(context).textTheme.bodyLarge),
       ],
     );
+  }
+}
+
+
+/// Thrown when the user closes the "move the whole visit?" question.
+class GroupMoveCancelled implements Exception {}
+
+/// Size of the multi-service visit when the server asks whether to move all
+/// of its services (HTTP 409 + X-Booking-Group-Move: required), else null.
+int? groupMoveRequiredSize(Object error) {
+  if (error is! AnnaApiException || error.statusCode != 409) return null;
+  if (error.headers['x-booking-group-move'] != 'required') return null;
+  return int.tryParse(error.headers['x-booking-group-size'] ?? '') ?? 2;
+}
+
+Future<String?> askGroupMoveChoice(BuildContext context, int groupSize) {
+  final ru = AppLocalizations.of(context).isRussian;
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(ru
+          ? 'Визит из $groupSize услуг'
+          : 'Cita con $groupSize servicios'),
+      content: Text(ru
+          ? 'Эта запись — часть визита из $groupSize услуг. Что перенести?'
+          : 'Esta reserva forma parte de una cita con $groupSize servicios. ¿Qué quieres mover?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(ru ? 'Отмена' : 'Cancelar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop('single'),
+          child: Text(ru ? 'Только эту' : 'Solo esta'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop('all'),
+          child: Text(ru ? 'Перенести все ($groupSize)' : 'Mover todos ($groupSize)'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Sends a staff move/edit; if the booking belongs to a visit with several
+/// services the server answers 409 and we ask "move all / only this one",
+/// then resend with move_group. Throws [GroupMoveCancelled] if dismissed.
+Future<T> sendWithGroupMoveChoice<T>(
+  BuildContext context,
+  Map<String, dynamic> payload,
+  Future<T> Function(Map<String, dynamic> payload) send,
+) async {
+  try {
+    return await send(payload);
+  } on AnnaApiException catch (error) {
+    final groupSize = groupMoveRequiredSize(error);
+    if (groupSize == null) rethrow;
+    if (!context.mounted) throw GroupMoveCancelled();
+    final choice = await askGroupMoveChoice(context, groupSize);
+    if (choice == null) throw GroupMoveCancelled();
+    return send({...payload, 'move_group': choice});
   }
 }
