@@ -195,6 +195,27 @@ class AnnaApi {
     );
   }
 
+  /// "Modificadas": history of date/time, employee, service and duration
+  /// changes, newest first. Returns the raw paginated map
+  /// (count / next / results).
+  Future<Map<String, dynamic>> bookingChanges({
+    int page = 1,
+    Object? bookingId,
+    Object? clientId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
+    final format = DateFormat('yyyy-MM-dd');
+    final decoded = await _get('booking-changes/', query: {
+      'page': '$page',
+      if (bookingId != null) 'booking': '$bookingId',
+      if (clientId != null) 'client': '$clientId',
+      if (dateFrom != null) 'date_from': format.format(dateFrom),
+      if (dateTo != null) 'date_to': format.format(dateTo),
+    });
+    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+  }
+
   Future<ApiDocument> clientDetail(Object clientId) async {
     return ApiDocument.fromJson(await _get('clients/$clientId/'));
   }

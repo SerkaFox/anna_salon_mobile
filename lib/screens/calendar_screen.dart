@@ -13,6 +13,7 @@ import '../l10n/app_localizations.dart';
 import '../models/api_record.dart';
 import '../theme/app_theme.dart';
 import 'api_cached_image.dart';
+import 'booking_changes_sheet.dart';
 import 'cashbox_screen.dart';
 import 'clients_screen.dart';
 import 'employees_screen.dart';
@@ -502,6 +503,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
               icon: const Icon(Icons.list_alt),
               label: Text(russian ? 'Список' : 'Lista'),
               onPressed: () => _openCancelledList(days),
+            )),
+            // Moved/changed bookings: a slot can free up without any
+            // cancellation, so show them next to the cancelled ones.
+            Expanded(
+                child: TextButton.icon(
+              icon: const Icon(Icons.edit_calendar),
+              label: Text(russian ? 'Изменённые' : 'Modificadas',
+                  overflow: TextOverflow.ellipsis),
+              onPressed: _openModifiedList,
             ))
           ]),
       ]),
@@ -597,6 +607,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ]),
         ));
       }),
+    );
+  }
+
+  void _openModifiedList() {
+    final dates = _mode == _CalendarMode.team
+        ? [_dateOnly(_startDate)]
+        : _visibleDates;
+    BookingChangesSheet.show(
+      context,
+      api: widget.api,
+      dateFrom: dates.first,
+      dateTo: dates.last,
+      onOpenBooking: (bookingId, startAt) {
+        if (!mounted) return;
+        setState(() {
+          _showCancelled = false;
+          if (startAt != null) _startDate = _dateOnly(startAt);
+          _future = _loadVisibleDays();
+        });
+        _setHighlight(bookingId);
+      },
     );
   }
 

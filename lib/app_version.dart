@@ -1,7 +1,21 @@
-const appVersionName = '0.1.67';
-const appVersionBuild = 68;
+const appVersionName = '0.1.68';
+const appVersionBuild = 69;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.68',
+    build: 69,
+    changesRu: [
+      'История записей клиента: действующие записи сверху, отменённые — серые и ниже них (внутри одного дня).',
+      'Календарь → режим отменённых (значок с крестиком) → кнопка «Изменённые»: перенесённые записи, смена мастера, услуги или длительности — было → стало, кто и когда.',
+      'В истории клиента изменённые записи помечены «✎ изменена», в карточке — кнопка «История изменений».'
+    ],
+    changesEs: [
+      'Historial del cliente: las reservas vigentes arriba; las canceladas en gris y debajo (dentro del mismo día).',
+      'Calendario → modo canceladas (icono con la cruz) → botón «Modificadas»: reservas movidas o con cambio de especialista, servicio o duración — antes → ahora, quién y cuándo.',
+      'En el historial del cliente las reservas cambiadas llevan «✎ modificada» y la ficha tiene «Historial de cambios».'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.67',
     build: 68,

@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/api_record.dart';
 import '../theme/app_theme.dart';
 import 'api_cached_image.dart';
+import 'booking_changes_sheet.dart';
 import 'client_form_sheet.dart';
 import 'contact_actions.dart';
 import 'employees_screen.dart';
@@ -881,8 +882,8 @@ class _ClientDetailSheet extends StatelessWidget {
                 ),
                 _ClickableBookingHistorySection(
                   bookings: detail.bookings,
-                  onBookingTap: (booking) =>
-                      _BookingDetailSheet.show(context, booking: booking),
+                  onBookingTap: (booking) => _BookingDetailSheet.show(context,
+                      booking: booking, api: api),
                 ),
                 _PhotoHistorySection(
                   api: api,
@@ -1124,36 +1125,49 @@ class _ClickableBookingHistorySection extends StatelessWidget {
                   style: TextStyle(color: AnnaColors.muted))
             ]
           : [
-              for (final booking in bookings)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    [
-                      _bookingDate(booking['start_at']),
-                      booking['service_name'],
-                    ]
-                        .whereType<Object>()
-                        .map((value) => value.toString())
-                        .where((value) => value.isNotEmpty)
-                        .join(' · '),
-                    style: TextStyle(fontWeight: FontWeight.w800),
+              for (final booking in _historyOrder(bookings))
+                Opacity(
+                  opacity: booking['status'] == 'cancelled' ? 0.45 : 1,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      [
+                        _bookingDate(booking['start_at']),
+                        booking['service_name'],
+                      ]
+                          .whereType<Object>()
+                          .map((value) => value.toString())
+                          .where((value) => value.isNotEmpty)
+                          .join(' · '),
+                      style: TextStyle(
+                        fontWeight: booking['status'] == 'cancelled'
+                            ? FontWeight.w500
+                            : FontWeight.w800,
+                        decoration: booking['status'] == 'cancelled'
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    subtitle: Text(
+                      [
+                        booking['employee_name'],
+                        booking['zone_name'],
+                        booking['status_label'],
+                        booking['client_price_snapshot'],
+                        if ((booking['changes_count'] as num? ?? 0) > 0)
+                          '✎ ${t.isRussian ? 'изменена' : 'modificada'}'
+                              '${(booking['changes_count'] as num) > 1 ? ' ×${booking['changes_count']}' : ''}',
+                      ]
+                          .whereType<Object>()
+                          .map((value) => value.toString())
+                          .where((value) => value.isNotEmpty)
+                          .join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: Icon(Icons.chevron_right),
+                    onTap: () => onBookingTap(booking),
                   ),
-                  subtitle: Text(
-                    [
-                      booking['employee_name'],
-                      booking['zone_name'],
-                      booking['status_label'],
-                      booking['client_price_snapshot'],
-                    ]
-                        .whereType<Object>()
-                        .map((value) => value.toString())
-                        .where((value) => value.isNotEmpty)
-                        .join(' · '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Icon(Icons.chevron_right),
-                  onTap: () => onBookingTap(booking),
                 ),
             ],
     );
@@ -1252,20 +1266,22 @@ class _ReferralTreeNode extends StatelessWidget {
 }
 
 class _BookingDetailSheet extends StatelessWidget {
-  const _BookingDetailSheet({required this.booking});
+  const _BookingDetailSheet({required this.booking, this.api});
 
   final Map<String, dynamic> booking;
+  final AnnaApi? api;
 
   static Future<void> show(
     BuildContext context, {
     required Map<String, dynamic> booking,
+    AnnaApi? api,
   }) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AnnaColors.bgSoft,
-      builder: (context) => _BookingDetailSheet(booking: booking),
+      builder: (context) => _BookingDetailSheet(booking: booking, api: api),
     );
   }
 
@@ -1316,6 +1332,19 @@ class _BookingDetailSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Text(booking['notes'].toString(),
                 style: TextStyle(color: AnnaColors.muted)),
+          ],
+          if (api != null &&
+              (booking['changes_count'] as num? ?? 0) > 0 &&
+              booking['id'] != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.edit_calendar),
+              label: Text(t.isRussian
+                  ? 'История изменений (${booking['changes_count']})'
+                  : 'Historial de cambios (${booking['changes_count']})'),
+              onPressed: () => BookingChangesSheet.show(context,
+                  api: api!, bookingId: booking['id']),
+            ),
           ],
         ],
       ),
@@ -1800,4 +1829,31 @@ String _bookingDate(Object? value) {
   final parsed = DateTime.tryParse(value.toString());
   if (parsed == null) return value.toString();
   return DateFormat('dd/MM/yyyy HH:mm', 'es').format(parsed);
+}
+
+
+/// Client history: newest visit day first; inside a day the bookings that
+/// still stand go first and cancelled ones below them (newest first in each
+/// group), so a cancelled-and-recreated visit doesn't read as "confirmed,
+/// then cancelled". The server already sends this order; sorting here too
+/// keeps it right with older backends.
+List<Map<String, dynamic>> _historyOrder(List<Map<String, dynamic>> bookings) {
+  String day(Map<String, dynamic> b) {
+    final raw = b['start_at']?.toString() ?? '';
+    return raw.length >= 10 ? raw.substring(0, 10) : raw;
+  }
+
+  final indexed = bookings.asMap().entries.toList();
+  indexed.sort((a, b) {
+    final byDay = day(b.value).compareTo(day(a.value));
+    if (byDay != 0) return byDay;
+    final aCancelled = a.value['status'] == 'cancelled' ? 1 : 0;
+    final bCancelled = b.value['status'] == 'cancelled' ? 1 : 0;
+    if (aCancelled != bCancelled) return aCancelled - bCancelled;
+    final byStart = (b.value['start_at']?.toString() ?? '')
+        .compareTo(a.value['start_at']?.toString() ?? '');
+    if (byStart != 0) return byStart;
+    return a.key - b.key;
+  });
+  return [for (final entry in indexed) entry.value];
 }
