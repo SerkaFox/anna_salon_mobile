@@ -3198,6 +3198,8 @@ class _BookingEditSheetState extends State<_BookingEditSheet> {
   int _cleanupDurationMinutes = 0;
   int _baseServiceDurationMinutes = 0;
   bool _saving = false;
+  // "Avisar al cliente por WhatsApp" when the date/time changes.
+  bool _notifyClient = true;
   String? _error;
 
   @override
@@ -3462,7 +3464,7 @@ class _BookingEditSheetState extends State<_BookingEditSheet> {
       } else {
         await sendWithGroupMoveChoice(
           context,
-          payload,
+          {...payload, 'notify_client': _notifyClient},
           (data) => widget.api.updateBooking(id, data),
         );
       }
@@ -3758,6 +3760,25 @@ class _BookingEditSheetState extends State<_BookingEditSheet> {
                       alignLabelWithHint: true,
                     ),
                   ),
+                  if (widget.onRestored == null) ...[
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _notifyClient,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _notifyClient = value),
+                      title: Text(t.isRussian
+                          ? 'Сообщить клиенту в WhatsApp'
+                          : 'Avisar al cliente por WhatsApp'),
+                      subtitle: Text(
+                        t.isRussian
+                            ? 'Если изменится дата или время'
+                            : 'Si cambia la fecha o la hora',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
                   if (widget.booking.id != null) ...[
                     const SizedBox(height: 16),
                     _BookingPhotosSection(

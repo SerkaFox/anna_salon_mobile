@@ -690,6 +690,42 @@ class AnnaApi {
     return ApiDocument.fromJson(await _post('cashbox/close/', payload));
   }
 
+  /// Gastos: cash taken out of the register (bread, cleaning, ...).
+  Future<ApiDocument> createCashExpense({
+    required String amount,
+    required String description,
+    String? category,
+    DateTime? date,
+    Object? employeeId,
+    String? receiptPath,
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('cashbox/expenses/'));
+    request.headers.addAll(_headers());
+    request.fields['amount'] = amount;
+    request.fields['description'] = description;
+    if (category != null && category.isNotEmpty) {
+      request.fields['category'] = category;
+    }
+    if (date != null) {
+      request.fields['date'] = DateFormat('yyyy-MM-dd').format(date);
+    }
+    if (employeeId != null && employeeId.toString().isNotEmpty) {
+      request.fields['employee'] = employeeId.toString();
+    }
+    if (receiptPath != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath('receipt_photo', receiptPath),
+      );
+    }
+    final streamed = await request.send().timeout(const Duration(seconds: 45));
+    final response = await http.Response.fromStream(streamed);
+    return ApiDocument.fromJson(_decode(response));
+  }
+
+  Future<void> deleteCashExpense(Object expenseId) async {
+    await _delete('cashbox/expenses/$expenseId/');
+  }
+
   Future<ApiDocument> createTimeBlock(Map<String, dynamic> payload) async {
     return ApiDocument.fromJson(await _post('time-blocks/', payload));
   }

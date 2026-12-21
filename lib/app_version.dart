@@ -1,7 +1,21 @@
-const appVersionName = '0.1.68';
-const appVersionBuild = 69;
+const appVersionName = '0.1.69';
+const appVersionBuild = 70;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.69',
+    build: 70,
+    changesRu: [
+      'Касса → «Расходы из кассы»: кнопка «− Расход» — сумма, на что потрачено, категория и фото чека (камера или галерея, необязательно). Список расходов дня, итог «Расходы» и «Наличные к сдаче» = наличные − расходы; при закрытии кассы расходы вычитаются из ожидаемой наличности.',
+      'Сотрудница видит и может удалить только свои расходы, пока касса дня не закрыта.',
+      'При переносе записи салоном (новая дата или время) клиентке уходит WhatsApp «было → стало». В форме редактирования — переключатель «Сообщить клиенту в WhatsApp».'
+    ],
+    changesEs: [
+      'Caja → «Gastos de caja»: botón «− Gasto» con importe, en qué se ha gastado, categoría y foto del ticket (cámara o galería, opcional). Lista de gastos del día, total «Gastos» y «Efectivo a entregar» = efectivo − gastos; el cierre de caja descuenta los gastos del efectivo esperado.',
+      'Cada empleada ve y puede eliminar solo sus gastos mientras la caja del día no esté cerrada.',
+      'Si el salón mueve una cita a otra fecha u hora, la clienta recibe un WhatsApp «antes → ahora». En la edición de la reserva hay un interruptor «Avisar al cliente por WhatsApp».'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.68',
     build: 69,

@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../models/api_record.dart';
 import '../printing/thermal_printer_service.dart';
 import '../theme/app_theme.dart';
+import 'cash_expenses.dart';
 import 'printer_settings_screen.dart';
 import 'shared.dart';
 
@@ -233,7 +234,15 @@ class _CashboxScreenState extends State<CashboxScreen> {
                           AnnaBadge(
                             '${t.tr('Pagos del dia')}: ${cash['payments_count'] ?? '0'}',
                           ),
+                          if (cash.containsKey('cash_to_deliver'))
+                            AnnaBadge(
+                              '${t.isRussian ? 'Наличные к сдаче' : 'Efectivo a entregar'}: ${cash['cash_to_deliver']} EUR',
+                            ),
                         ],
+                        if (cash.containsKey('expenses_total'))
+                          AnnaBadge(
+                            '${t.isRussian ? 'Расходы' : 'Gastos'}: −${cash['expenses_total']} EUR',
+                          ),
                         AnnaBadge(
                           '${t.tr('Documentos pendientes')}: ${pendingDocs.length}',
                         ),
@@ -247,6 +256,15 @@ class _CashboxScreenState extends State<CashboxScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              if (cash.containsKey('expenses_total')) ...[
+                CashExpensesSection(
+                  api: widget.api,
+                  cash: cash,
+                  canSeeTotals: canSeeTotals,
+                  onChanged: _reload,
+                ),
+                const SizedBox(height: 14),
+              ],
               if (canSeeTotals) ...[
                 _StripeBalanceCard(
                   stripe: cash['stripe'] is Map
@@ -523,6 +541,17 @@ class _CashboxScreenState extends State<CashboxScreen> {
                       t.isRussian ? 'Наличные по системе' : 'Efectivo sistema',
                   value: '${closure['cash_amount'] ?? '0.00'} EUR',
                 ),
+                if (closure.containsKey('expenses_amount')) ...[
+                  _ClosureValue(
+                    label: t.isRussian ? 'Расходы из кассы' : 'Gastos de caja',
+                    value: '−${closure['expenses_amount'] ?? '0.00'} EUR',
+                  ),
+                  _ClosureValue(
+                    label:
+                        t.isRussian ? 'Наличные к сдаче' : 'Efectivo a entregar',
+                    value: '${closure['expected_cash_amount'] ?? '0.00'} EUR',
+                  ),
+                ],
                 _ClosureValue(
                   label:
                       t.isRussian ? 'Наличные посчитано' : 'Efectivo contado',
@@ -837,8 +866,13 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
       widget.cash['totals_by_method'] is Map
           ? Map<String, dynamic>.from(widget.cash['totals_by_method'])
           : <String, dynamic>{};
+  // Cash that should be in the drawer: cash payments minus "Gastos".
+  late final String _expectedCashText =
+      widget.cash['cash_to_deliver']?.toString() ??
+          _totals['cash']?.toString() ??
+          '0.00';
   late final TextEditingController _declaredCash = TextEditingController(
-    text: _canSeeTotals ? (_totals['cash']?.toString() ?? '0.00') : '',
+    text: _canSeeTotals ? _expectedCashText : '',
   );
   final TextEditingController _notes = TextEditingController();
   bool _saving = false;
@@ -866,7 +900,7 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
     final t = AppLocalizations.of(context);
     final locale = t.locale.languageCode;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    final expectedCash = _money(_totals['cash']?.toString());
+    final expectedCash = _money(_expectedCashText);
     final declaredCash = _money(_declaredCash.text);
     final difference = declaredCash - expectedCash;
     final pendingCount =
@@ -915,6 +949,20 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
                       label: t.isRussian ? 'Наличные' : 'Efectivo',
                       value: '${_totals['cash'] ?? '0.00'} EUR',
                     ),
+                    if (widget.cash.containsKey('cash_to_deliver')) ...[
+                      _ClosureValue(
+                        label:
+                            t.isRussian ? 'Расходы из кассы' : 'Gastos de caja',
+                        value: '−${widget.cash['expenses_total'] ?? '0.00'} EUR',
+                      ),
+                      _ClosureValue(
+                        label: t.isRussian
+                            ? 'Наличные к сдаче'
+                            : 'Efectivo a entregar',
+                        value: '$_expectedCashText EUR',
+                        emphasize: true,
+                      ),
+                    ],
                     _ClosureValue(
                       label: t.isRussian ? 'Карта' : 'Tarjeta',
                       value: '${_totals['card'] ?? '0.00'} EUR',
