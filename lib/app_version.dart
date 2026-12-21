@@ -1,7 +1,19 @@
-const appVersionName = '0.1.69';
-const appVersionBuild = 70;
+const appVersionName = '0.1.70';
+const appVersionBuild = 71;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.70',
+    build: 71,
+    changesRu: [
+      'Календарь: нажмите на блок «Пауза» — паузу можно сдвинуть раньше или позже (кнопки −30/−15/+15/+30 мин или выбор времени) либо убрать на этот день, чтобы вписать ещё одну клиентку. Меняется только этот день, постоянная пауза в настройках остаётся. Сотрудница может менять только свою паузу.',
+      'Если новая пауза попадает на существующую запись, приложение предупредит.'
+    ],
+    changesEs: [
+      'Calendario: toca el bloque «Pausa» para moverla antes o después (botones −30/−15/+15/+30 min o elegir hora) o quitarla ese día y hacer hueco a otra clienta. Solo cambia ese día; la pausa fija del horario se mantiene. Cada empleada solo puede cambiar su propia pausa.',
+      'Si la nueva pausa coincide con una reserva, la app avisa.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.69',
     build: 70,

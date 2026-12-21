@@ -760,6 +760,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _openTimeBlockDetails(_TimeBlockView block) {
+    // Lunch break: owner/admin for anyone, an employee only for herself
+    // (same rule as can_access_employee on the backend).
+    if (block.kind == _TimeBlockKind.breakBlock &&
+        block.employeeId != null &&
+        block.date != null &&
+        (widget.canManageStaff ||
+            widget.currentEmployeeId == block.employeeId)) {
+      _BreakEditSheet.show(
+        context,
+        api: widget.api,
+        block: block,
+        onChanged: _refresh,
+      );
+      return;
+    }
     _TimeBlockDetailsSheet.show(
       context,
       api: widget.api,
@@ -2126,6 +2141,307 @@ class _SheetActionTile extends StatelessWidget {
         onTap: onTap,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AnnaRadii.md),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Pausa" tapped in the calendar: move it earlier/later or remove it for
+/// this day only (EmployeeScheduleOverride); the weekly lunch stays as is.
+class _BreakEditSheet extends StatefulWidget {
+  const _BreakEditSheet({
+    required this.api,
+    required this.block,
+    required this.onChanged,
+  });
+
+  final AnnaApi api;
+  final _TimeBlockView block;
+  final Future<void> Function() onChanged;
+
+  static void show(
+    BuildContext context, {
+    required AnnaApi api,
+    required _TimeBlockView block,
+    required Future<void> Function() onChanged,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AnnaColors.bgSoft,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _BreakEditSheet(
+        api: api,
+        block: block,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  @override
+  State<_BreakEditSheet> createState() => _BreakEditSheetState();
+}
+
+class _BreakEditSheetState extends State<_BreakEditSheet> {
+  late final TimeOfDay _originalStart =
+      _parseTimeOfDay(widget.block.startTime) ??
+          const TimeOfDay(hour: 14, minute: 0);
+  late final TimeOfDay _originalEnd = _parseTimeOfDay(widget.block.endTime) ??
+      const TimeOfDay(hour: 15, minute: 0);
+  late TimeOfDay _start = _originalStart;
+  late TimeOfDay _end = _originalEnd;
+  bool _saving = false;
+  String? _error;
+
+  DateTime get _date =>
+      DateTime.tryParse(widget.block.date ?? '') ?? DateTime.now();
+
+  bool get _changed =>
+      _minutesOfDay(_start) != _minutesOfDay(_originalStart) ||
+      _minutesOfDay(_end) != _minutesOfDay(_originalEnd);
+
+  TimeOfDay _fromMinutes(int minutes) {
+    final value = minutes.clamp(0, 24 * 60 - 1);
+    return TimeOfDay(hour: value ~/ 60, minute: value % 60);
+  }
+
+  void _shift(int minutes) {
+    final start = _minutesOfDay(_start) + minutes;
+    final end = _minutesOfDay(_end) + minutes;
+    if (start < 0 || end > 24 * 60 - 1) return;
+    setState(() {
+      _start = _fromMinutes(start);
+      _end = _fromMinutes(end);
+      _error = null;
+    });
+  }
+
+  Future<void> _pickStart() async {
+    final picked = await showTimePicker(context: context, initialTime: _start);
+    if (picked == null || !mounted) return;
+    // Keep the same length when the start changes.
+    final length = _minutesOfDay(_end) - _minutesOfDay(_start);
+    setState(() {
+      _start = picked;
+      _end = _fromMinutes(_minutesOfDay(picked) + length);
+      _error = null;
+    });
+  }
+
+  Future<void> _pickEnd() async {
+    final picked = await showTimePicker(context: context, initialTime: _end);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _end = picked;
+      _error = null;
+    });
+  }
+
+  DateTime _onDate(TimeOfDay value) =>
+      DateTime(_date.year, _date.month, _date.day, value.hour, value.minute);
+
+  Future<void> _send({required bool remove}) async {
+    final t = AppLocalizations.of(context);
+    if (!remove && _minutesOfDay(_end) <= _minutesOfDay(_start)) {
+      setState(() => _error = t.isRussian
+          ? 'Конец паузы должен быть позже начала.'
+          : 'La pausa debe terminar después de empezar.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final response = await widget.api.updateEmployeeBreak(
+        widget.block.employeeId!,
+        date: _date,
+        breakStart: remove ? null : _onDate(_start),
+        breakEnd: remove ? null : _onDate(_end),
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final warning = response.data['warning']?.toString();
+      Navigator.of(context).pop();
+      await widget.onChanged();
+      messenger.showSnackBar(
+        SnackBar(
+          duration: Duration(seconds: warning == null ? 3 : 7),
+          content: Text(
+            [
+              remove
+                  ? (t.isRussian
+                      ? 'Пауза на этот день убрана.'
+                      : 'Pausa quitada para este día.')
+                  : (t.isRussian
+                      ? 'Пауза перенесена: ${_formatTimeOfDay(_start)}–${_formatTimeOfDay(_end)}.'
+                      : 'Pausa movida: ${_formatTimeOfDay(_start)}–${_formatTimeOfDay(_end)}.'),
+              if (warning != null) '⚠ $warning',
+            ].join('\n'),
+          ),
+        ),
+      );
+    } on AnnaApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = formatApiError(error);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _confirmRemove() async {
+    final t = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(t.isRussian ? 'Убрать паузу сегодня?' : '¿Quitar la pausa?'),
+        content: Text(
+          t.isRussian
+              ? 'Пауза ${widget.block.startTime}–${widget.block.endTime} будет убрана только на ${DateFormat('dd.MM').format(_date)}. Время станет доступно для записи.'
+              : 'Se quita la pausa ${widget.block.startTime}–${widget.block.endTime} solo el ${DateFormat('dd/MM').format(_date)}. Ese tiempo quedará libre para reservar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(t.tr('Cancelar')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(t.isRussian ? 'Убрать' : 'Quitar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _send(remove: true);
+  }
+
+  Widget _timeButton(String label, TimeOfDay value, VoidCallback onTap) {
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: _saving ? null : onTap,
+        child: Column(
+          children: [
+            Text(label, style: TextStyle(fontSize: 12, color: AnnaColors.muted)),
+            Text(
+              _formatTimeOfDay(value),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final locale = t.locale.languageCode;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              t.isRussian ? 'Пауза' : 'Pausa',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${widget.block.employeeName ?? ''} · '
+              '${DateFormat('EEEE d MMMM', locale).format(_date)} · '
+              '${widget.block.startTime}–${widget.block.endTime}',
+              style: TextStyle(color: AnnaColors.muted),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              t.isRussian ? 'Перенести паузу' : 'Mover pausa',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final step in const [-30, -15, 15, 30])
+                  ActionChip(
+                    label: Text(step > 0 ? '+$step min' : '$step min'),
+                    onPressed: _saving ? null : () => _shift(step),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _timeButton(t.tr('Inicio'), _start, _pickStart),
+                const SizedBox(width: 10),
+                _timeButton(t.tr('Fin'), _end, _pickEnd),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              t.isRussian
+                  ? 'Меняется только этот день. Постоянная пауза в настройках сотрудника не меняется.'
+                  : 'Solo cambia este día. La pausa fija del horario del empleado no se modifica.',
+              style: TextStyle(color: AnnaColors.muted, fontSize: 12),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              _ErrorPanel(_error!),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed:
+                    _saving || !_changed ? null : () => _send(remove: false),
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.schedule),
+                label: Text(t.isRussian
+                    ? 'Перенести на ${_formatTimeOfDay(_start)}–${_formatTimeOfDay(_end)}'
+                    : 'Mover a ${_formatTimeOfDay(_start)}–${_formatTimeOfDay(_end)}'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _saving ? null : _confirmRemove,
+                icon: const Icon(Icons.free_breakfast_outlined),
+                label: Text(t.isRussian
+                    ? 'Убрать паузу на сегодня'
+                    : 'Quitar pausa hoy'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                child: Text(t.tr('Cancelar')),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -5905,6 +6221,7 @@ List<_TimeBlockView> _timeBlocksFromEmployeeItem(
           kind: _TimeBlockKind.breakBlock,
           employeeId: employeeId,
           employeeName: employeeName,
+          date: DateFormat('yyyy-MM-dd').format(breakStart),
           startTime: DateFormat('HH:mm').format(breakStart),
           endTime: DateFormat('HH:mm').format(breakEnd),
         ),
