@@ -36,6 +36,9 @@ class ClientsScreen extends StatefulWidget {
 class _ClientsScreenState extends State<ClientsScreen> {
   final _queryController = TextEditingController();
   late Future<ApiCollection> _future;
+  // Last loaded page: stays on screen while the next search is loading, so
+  // the search field is never unmounted and keeps focus and keyboard.
+  ApiCollection? _lastCollection;
   Timer? _searchDebounce;
   String _query = '';
   _ClientFilter _filter = _ClientFilter.all;
@@ -144,19 +147,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
       child: FutureBuilder<ApiCollection>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
-          if (snapshot.hasError) {
-            return ErrorState(error: snapshot.error!, onRetry: _reload);
-          }
+          final loading = snapshot.connectionState != ConnectionState.done;
+          final failed = !loading && snapshot.hasError;
+          if (!loading && snapshot.hasData) _lastCollection = snapshot.data;
 
-          final collection = snapshot.data;
+          final collection = _lastCollection;
           final clients = (collection?.items ?? const <ApiRecord>[])
               .map(_ClientView.fromRecord)
               .whereType<_ClientView>()
@@ -184,8 +179,22 @@ class _ClientsScreenState extends State<ClientsScreen> {
                 onFilterChanged: _filterChanged,
                 onSortChanged: _sortChanged,
               ),
-              const SizedBox(height: 14),
-              if (clients.isEmpty)
+              SizedBox(
+                height: 14,
+                child: loading && collection != null
+                    ? const Align(child: LinearProgressIndicator(minHeight: 2))
+                    : null,
+              ),
+              if (failed)
+                ErrorState(error: snapshot.error!, onRetry: _reload)
+              else if (collection == null)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (clients.isEmpty)
                 EmptyState(
                   total == 0 && _query.isEmpty && _filter == _ClientFilter.all
                       ? t.tr('No hay clientes todavia.')
@@ -201,7 +210,7 @@ class _ClientsScreenState extends State<ClientsScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
-              if (total > 10) ...[
+              if (!failed && total > 10) ...[
                 const SizedBox(height: 2),
                 _ClientPagination(
                   page: _page,

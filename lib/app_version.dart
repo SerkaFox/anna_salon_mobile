@@ -1,7 +1,17 @@
-const appVersionName = '0.1.71';
-const appVersionBuild = 72;
+const appVersionName = '0.1.72';
+const appVersionBuild = 73;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.72',
+    build: 73,
+    changesRu: [
+      'Клиенты: при поиске страница больше не перезагружается после каждой буквы, клавиатура не закрывается.'
+    ],
+    changesEs: [
+      'Clientes: al buscar, la página ya no se recarga con cada letra y el teclado no se cierra.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.71',
     build: 72,
