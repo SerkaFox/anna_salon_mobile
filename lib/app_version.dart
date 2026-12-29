@@ -1,7 +1,19 @@
-const appVersionName = '0.1.70';
-const appVersionBuild = 71;
+const appVersionName = '0.1.71';
+const appVersionBuild = 72;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.71',
+    build: 72,
+    changesRu: [
+      'Касса: на главном экране видны суммы по Bizum и переводам, в фильтре способов оплаты появились «Bizum» и «Перевод».',
+      'Закрытие кассы: если закрыть не получилось, причина показывается прямо в окне над кнопкой.'
+    ],
+    changesEs: [
+      'Caja: la pantalla principal muestra los totales de Bizum y transferencia, y el filtro de método de pago incluye «Bizum» y «Transferencia».',
+      'Cierre de caja: si no se puede cerrar, el motivo aparece en la propia ventana, encima del botón.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.70',
     build: 71,

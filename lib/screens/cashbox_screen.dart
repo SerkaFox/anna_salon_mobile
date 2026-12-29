@@ -232,6 +232,12 @@ class _CashboxScreenState extends State<CashboxScreen> {
                             '${t.tr('Tarjeta')}: ${totalsByMethod['card'] ?? '0.00'} EUR',
                           ),
                           AnnaBadge(
+                            'Bizum: ${totalsByMethod['bizum'] ?? '0.00'} EUR',
+                          ),
+                          AnnaBadge(
+                            '${t.isRussian ? 'Перевод' : 'Transferencia'}: ${totalsByMethod['transfer'] ?? '0.00'} EUR',
+                          ),
+                          AnnaBadge(
                             '${t.tr('Pagos del dia')}: ${cash['payments_count'] ?? '0'}',
                           ),
                           if (cash.containsKey('cash_to_deliver'))
@@ -348,6 +354,17 @@ class _CashboxScreenState extends State<CashboxScreen> {
                           label: Text(t.tr('Tarjeta')),
                           selected: _methodFilter == 'card',
                           onSelected: (_) => _setMethodFilter('card'),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Bizum'),
+                          selected: _methodFilter == 'bizum',
+                          onSelected: (_) => _setMethodFilter('bizum'),
+                        ),
+                        ChoiceChip(
+                          label: Text(
+                              t.isRussian ? 'Перевод' : 'Transferencia'),
+                          selected: _methodFilter == 'transfer',
+                          onSelected: (_) => _setMethodFilter('transfer'),
                         ),
                         ChoiceChip(
                           label: Text(
@@ -876,6 +893,8 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
   );
   final TextEditingController _notes = TextEditingController();
   bool _saving = false;
+  // Shown inside the sheet: a SnackBar would be hidden behind it.
+  String? _error;
 
   @override
   void initState() {
@@ -1042,6 +1061,16 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -1067,16 +1096,15 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
       _declaredCash.text.trim().replaceAll(',', '.'),
     );
     if (declaredValue == null || declaredValue < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(t.isRussian
-              ? 'Укажите посчитанную сумму наличных.'
-              : 'Indica el efectivo contado.'),
-        ),
-      );
+      setState(() => _error = t.isRussian
+          ? 'Укажите посчитанную сумму наличных.'
+          : 'Indica el efectivo contado.');
       return;
     }
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final response = await widget.api.closeCashbox({
         'date': DateFormat('yyyy-MM-dd').format(widget.date),
@@ -1084,12 +1112,17 @@ class _CashCloseSheetState extends State<_CashCloseSheet> {
         'notes': _notes.text.trim(),
       });
       if (mounted) Navigator.pop(context, response);
-    } on AnnaApiException catch (error) {
+    } catch (error) {
+      // Also network errors and timeouts, not only API responses.
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(formatApiError(error))),
-      );
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _error = error is AnnaApiException
+            ? formatApiError(error)
+            : (t.isRussian
+                ? 'Не удалось закрыть кассу. Проверьте интернет и попробуйте ещё раз.\n$error'
+                : 'No se pudo cerrar la caja. Revisa la conexión e inténtalo de nuevo.\n$error');
+      });
     }
   }
 }
