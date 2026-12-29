@@ -5152,7 +5152,7 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
                       _formatDateTime(
                           booking.prepaymentDeadlineAt, t.locale.languageCode)),
                 _DetailRow(t.tr('Origen'), booking.sourceLabel),
-                _DetailRow(t.tr('Precio'), booking.priceSnapshot),
+                _DetailRow(t.tr('Precio'), booking.priceLabel(t.isRussian)),
                 _DetailRow(
                   t.tr('Duracion'),
                   '$_durationMinutes ${t.isRussian ? 'мин' : 'min'}',
@@ -5516,6 +5516,16 @@ Future<Map<String, dynamic>?> _showPrepaymentInvoiceForm(
   email.dispose();
   phone.dispose();
   return result;
+}
+
+/// Shows the real price, plus the list price when they differ.
+String? bookingPriceLabel(String? listPrice, String? clientPrice, bool isRu) {
+  if (clientPrice == null) return listPrice == null ? null : '$listPrice €';
+  if (listPrice == null ||
+      double.tryParse(listPrice) == double.tryParse(clientPrice)) {
+    return '$clientPrice €';
+  }
+  return '$clientPrice € (${isRu ? 'по прайсу' : 'tarifa'} $listPrice €)';
 }
 
 class _DetailRow {
@@ -5897,6 +5907,7 @@ class _BookingView {
     this.sourceLabel,
     this.notes,
     this.priceSnapshot,
+    this.clientPriceSnapshot,
     this.durationSnapshot,
     this.serviceColor,
     this.sourceColor,
@@ -5930,7 +5941,14 @@ class _BookingView {
   final String? source;
   final String? sourceLabel;
   final String? notes;
+  /// List price of the service when the booking was made.
   final String? priceSnapshot;
+
+  /// What the client actually pays: discounts and price edits included.
+  final String? clientPriceSnapshot;
+
+  String? priceLabel(bool isRussian) =>
+      bookingPriceLabel(priceSnapshot, clientPriceSnapshot, isRussian);
   final String? durationSnapshot;
   final String? serviceColor;
   final String? sourceColor;
@@ -6065,6 +6083,7 @@ class _BookingView {
       sourceLabel: record.valueAsText('source_label'),
       notes: record.valueAsText('notes'),
       priceSnapshot: record.valueAsText('price_snapshot'),
+      clientPriceSnapshot: record.valueAsText('client_price_snapshot'),
       durationSnapshot: record.valueAsText('duration_snapshot'),
       serviceColor: record.valueAsText('service_color') ??
           (serviceId == null ? null : serviceColorCache[serviceId]),

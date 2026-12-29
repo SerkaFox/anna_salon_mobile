@@ -1,7 +1,17 @@
-const appVersionName = '0.1.72';
-const appVersionBuild = 73;
+const appVersionName = '0.1.73';
+const appVersionBuild = 74;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.73',
+    build: 74,
+    changesRu: [
+      'Запись: показывается настоящая цена для клиентки (со скидкой или изменённая в чеке), как в истории заказов. Если она отличается от прайса, рядом видна цена по прайсу.'
+    ],
+    changesEs: [
+      'Reserva: se muestra el precio real de la clienta (con descuento o cambiado en el recibo), igual que en el historial. Si es distinto de la tarifa, se ve también la tarifa.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.72',
     build: 73,
