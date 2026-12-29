@@ -767,11 +767,6 @@ class _EmployeeStatsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final entries = <(String, String)>[
-      if (stats['today_earnings'] != null)
-        (
-          t.isRussian ? 'Заработано сегодня' : 'Ganado hoy',
-          '${stats['today_earnings']} EUR',
-        ),
       (t.tr('Gana empleado'), '${stats['employee_earnings'] ?? '0.00'} EUR'),
       if (canManageStaff) ...[
         (t.tr('Facturado'), '${stats['client_revenue'] ?? '0.00'} EUR'),
@@ -1690,6 +1685,11 @@ class _EmployeeStatsRangeSelector extends StatelessWidget {
             runSpacing: 8,
             children: [
               ChoiceChip(
+                label: Text(t.isRussian ? 'Сегодня' : 'Hoy'),
+                selected: range.kind == _StatsRangeKind.today,
+                onSelected: (_) => onChanged(_StatsRange.today()),
+              ),
+              ChoiceChip(
                 label: Text(t.tr('Este mes')),
                 selected: range.kind == _StatsRangeKind.thisMonth,
                 onSelected: (_) => onChanged(_StatsRange.thisMonth()),
@@ -1721,7 +1721,7 @@ class _EmployeeStatsRangeSelector extends StatelessWidget {
   }
 }
 
-enum _StatsRangeKind { thisMonth, lastMonth, all, custom }
+enum _StatsRangeKind { today, thisMonth, lastMonth, all, custom }
 
 class _StatsRange {
   const _StatsRange({
@@ -1735,6 +1735,17 @@ class _StatsRange {
   final String label;
   final DateTime? dateFrom;
   final DateTime? dateTo;
+
+  factory _StatsRange.today() {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    return _StatsRange(
+      kind: _StatsRangeKind.today,
+      label: DateFormat('dd/MM/yyyy').format(day),
+      dateFrom: day,
+      dateTo: day,
+    );
+  }
 
   factory _StatsRange.thisMonth() {
     final now = DateTime.now();
