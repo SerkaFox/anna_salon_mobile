@@ -767,6 +767,11 @@ class _EmployeeStatsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final entries = <(String, String)>[
+      if (stats['today_earnings'] != null)
+        (
+          t.isRussian ? 'Заработано сегодня' : 'Ganado hoy',
+          '${stats['today_earnings']} EUR',
+        ),
       (t.tr('Gana empleado'), '${stats['employee_earnings'] ?? '0.00'} EUR'),
       if (canManageStaff) ...[
         (t.tr('Facturado'), '${stats['client_revenue'] ?? '0.00'} EUR'),

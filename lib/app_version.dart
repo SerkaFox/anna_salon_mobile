@@ -1,7 +1,17 @@
-const appVersionName = '0.1.73';
-const appVersionBuild = 74;
+const appVersionName = '0.1.74';
+const appVersionBuild = 75;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.74',
+    build: 75,
+    changesRu: [
+      'Страница сотрудника: видно, сколько заработано сегодня. Считаются оплаченные визиты, которые уже начались.'
+    ],
+    changesEs: [
+      'Ficha de la empleada: se ve lo ganado hoy. Cuentan las visitas cobradas que ya han empezado.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.73',
     build: 74,
