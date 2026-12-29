@@ -329,12 +329,18 @@ class AnnaApi {
   Future<ApiDocument> setEmployeeVacationDay(
     Object employeeId, {
     required DateTime date,
+    DateTime? dateTo,
     String action = 'set',
+
+    /// Mark the days even if there are bookings on them (HTTP 409 otherwise).
+    bool confirm = false,
   }) async {
     return ApiDocument.fromJson(
       await _post('employees/$employeeId/schedule/vacation/', {
         'date': DateFormat('yyyy-MM-dd').format(date),
+        if (dateTo != null) 'date_to': DateFormat('yyyy-MM-dd').format(dateTo),
         'action': action,
+        if (confirm) 'confirm': true,
       }),
     );
   }

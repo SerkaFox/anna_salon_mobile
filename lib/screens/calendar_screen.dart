@@ -20,6 +20,7 @@ import 'employees_screen.dart';
 import 'photo_viewer.dart';
 import 'services_screen.dart';
 import 'shared.dart';
+import 'vacation_actions.dart';
 
 const _workStartHour = 9;
 const _workEndHour = 21;
@@ -611,9 +612,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _openModifiedList() {
-    final dates = _mode == _CalendarMode.team
-        ? [_dateOnly(_startDate)]
-        : _visibleDates;
+    final dates =
+        _mode == _CalendarMode.team ? [_dateOnly(_startDate)] : _visibleDates;
     BookingChangesSheet.show(
       context,
       api: widget.api,
@@ -760,6 +760,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _openTimeBlockDetails(_TimeBlockView block) {
+    if (block.kind == _TimeBlockKind.vacation) {
+      _VacationSheet.show(
+        context,
+        api: widget.api,
+        block: block,
+        canEdit: widget.canManageStaff ||
+            widget.currentEmployeeId == block.employeeId,
+        onChanged: _refresh,
+      );
+      return;
+    }
     // Lunch break: owner/admin for anyone, an employee only for herself
     // (same rule as can_access_employee on the backend).
     if (block.kind == _TimeBlockKind.breakBlock &&
@@ -1231,7 +1242,15 @@ class _ResponsiveCalendarGrid extends StatelessWidget {
               : [
                   for (final employee in day.employees)
                     for (final block in employee.blocks)
-                      if (block.kind != _TimeBlockKind.schedule) block,
+                      if (block.kind != _TimeBlockKind.schedule &&
+                          block.kind != _TimeBlockKind.vacation)
+                        block,
+                  for (final (index, block) in [
+                    for (final employee in day.employees)
+                      for (final block in employee.blocks)
+                        if (block.kind == _TimeBlockKind.vacation) block,
+                  ].indexed)
+                    block.asVacationStrip(index),
                 ],
         ),
     ];
@@ -1967,9 +1986,12 @@ class _PositionedTimeBlock extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
-                (block.note ?? '').trim().isEmpty
-                    ? block.label
-                    : '${block.label} · ${block.note!.trim()}',
+                block.kind == _TimeBlockKind.vacation
+                    ? block.label.replaceFirst('Vacaciones',
+                        AppLocalizations.of(context).tr('Vacaciones'))
+                    : (block.note ?? '').trim().isEmpty
+                        ? block.label
+                        : '${block.label} · ${block.note!.trim()}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -2304,7 +2326,8 @@ class _BreakEditSheetState extends State<_BreakEditSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(t.isRussian ? 'Убрать паузу сегодня?' : '¿Quitar la pausa?'),
+        title:
+            Text(t.isRussian ? 'Убрать паузу сегодня?' : '¿Quitar la pausa?'),
         content: Text(
           t.isRussian
               ? 'Пауза ${widget.block.startTime}–${widget.block.endTime} будет убрана только на ${DateFormat('dd.MM').format(_date)}. Время станет доступно для записи.'
@@ -2331,7 +2354,8 @@ class _BreakEditSheetState extends State<_BreakEditSheet> {
         onPressed: _saving ? null : onTap,
         child: Column(
           children: [
-            Text(label, style: TextStyle(fontSize: 12, color: AnnaColors.muted)),
+            Text(label,
+                style: TextStyle(fontSize: 12, color: AnnaColors.muted)),
             Text(
               _formatTimeOfDay(value),
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -2441,6 +2465,137 @@ class _BreakEditSheetState extends State<_BreakEditSheet> {
                 child: Text(t.tr('Cancelar')),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a vacation period and lets staff give back one day or all of it.
+class _VacationSheet extends StatefulWidget {
+  const _VacationSheet({
+    required this.api,
+    required this.block,
+    required this.canEdit,
+    required this.onChanged,
+  });
+
+  final AnnaApi api;
+  final _TimeBlockView block;
+  final bool canEdit;
+  final Future<void> Function() onChanged;
+
+  static void show(
+    BuildContext context, {
+    required AnnaApi api,
+    required _TimeBlockView block,
+    required bool canEdit,
+    required Future<void> Function() onChanged,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AnnaColors.bgSoft,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => _VacationSheet(
+        api: api,
+        block: block,
+        canEdit: canEdit,
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  @override
+  State<_VacationSheet> createState() => _VacationSheetState();
+}
+
+class _VacationSheetState extends State<_VacationSheet> {
+  bool _working = false;
+  String? _error;
+
+  Future<void> _clear(DateTime from, DateTime to) async {
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      await widget.api.setEmployeeVacationDay(
+        widget.block.employeeId!,
+        date: from,
+        dateTo: to,
+        action: 'clear',
+      );
+      if (!mounted) return;
+      final onChanged = widget.onChanged;
+      Navigator.of(context).pop();
+      await onChanged();
+    } on AnnaApiException catch (error) {
+      if (mounted) setState(() => _error = _apiErrorText(error));
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final day = _parseDate(widget.block.date);
+    final from = _parseDate(widget.block.vacationFrom) ?? day;
+    final to = _parseDate(widget.block.vacationTo) ?? day;
+    String text(DateTime? value) => value == null
+        ? ''
+        : DateFormat('d MMM yyyy', t.locale.languageCode).format(value);
+    final isPeriod = from != to;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t.tr('Vacaciones'),
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              '${widget.block.employeeName ?? ''}\n'
+              '${isPeriod ? '${text(from)} — ${text(to)}' : text(from)}',
+              style: TextStyle(color: AnnaColors.muted, height: 1.4),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              _ErrorPanel(_error!),
+            ],
+            if (widget.canEdit && day != null) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _working ? null : () => _clear(day, day),
+                  child: Text(t.isRussian
+                      ? 'Убрать отпуск ${text(day)}'
+                      : 'Quitar el ${text(day)}'),
+                ),
+              ),
+              if (isPeriod && from != null && to != null) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AnnaColors.danger,
+                    ),
+                    onPressed: _working ? null : () => _clear(from, to),
+                    child: Text(t.isRussian
+                        ? 'Убрать весь период'
+                        : 'Quitar todo el periodo'),
+                  ),
+                ),
+              ],
+            ],
           ],
         ),
       ),
@@ -2726,7 +2881,18 @@ class _TimeBlockFormSheet extends StatefulWidget {
 }
 
 class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
+  static const _vacationReason = 'Vacaciones';
   static const _pauseReasons = ['Reunion', 'Enfermedad', 'Comida'];
+
+  /// Vacation is a whole-day mark, so an existing hourly block cannot become
+  /// one: offered only when creating.
+  List<String> get _reasons =>
+      _isEditing ? _pauseReasons : [..._pauseReasons, _vacationReason];
+
+  bool get _isVacation => !_isEditing && _reason == _vacationReason;
+
+  /// Last vacation day, included.
+  late DateTime _vacationTo = _date;
 
   final _formKey = GlobalKey<FormState>();
   late Future<ApiCollection> _employees = widget.api.employees();
@@ -2793,7 +2959,57 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
-    if (picked != null) setState(() => _date = _dateOnly(picked));
+    if (picked == null) return;
+    setState(() {
+      // Keep the chosen length when the first day moves.
+      final days = _vacationDays;
+      _date = _dateOnly(picked);
+      _setVacationDays(days);
+    });
+  }
+
+  int get _vacationDays =>
+      DateTime.utc(_vacationTo.year, _vacationTo.month, _vacationTo.day)
+          .difference(DateTime.utc(_date.year, _date.month, _date.day))
+          .inDays +
+      1;
+
+  void _setVacationDays(int days) {
+    _vacationTo = DateTime(_date.year, _date.month, _date.day + days - 1);
+  }
+
+  Future<void> _pickVacationTo() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _vacationTo,
+      firstDate: _date,
+      lastDate: DateTime(_date.year + 1, _date.month, _date.day),
+    );
+    if (picked != null) setState(() => _vacationTo = _dateOnly(picked));
+  }
+
+  Future<void> _saveVacation() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final saved = await saveVacation(
+        context,
+        api: widget.api,
+        employeeId: _employeeId!,
+        from: _date,
+        to: _vacationTo,
+      );
+      if (!saved || !mounted) return;
+      final onChanged = widget.onChanged;
+      Navigator.of(context).pop();
+      await onChanged();
+    } on AnnaApiException catch (error) {
+      if (mounted) setState(() => _error = _apiErrorText(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _pickRepeatUntil() async {
@@ -2828,6 +3044,7 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
       setState(() => _error = 'Selecciona un empleado.');
       return;
     }
+    if (_isVacation) return _saveVacation();
     if (_minutesOfDay(_endTime) <= _minutesOfDay(_startTime)) {
       setState(() => _error = 'La hora de fin debe ser posterior al inicio.');
       return;
@@ -2925,6 +3142,86 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
     ];
   }
 
+  List<Widget> _vacationFields(
+    AppLocalizations t,
+    String localeCode,
+    _EmployeeOption? employee,
+  ) {
+    String text(DateTime value) =>
+        DateFormat('d MMM yyyy', localeCode).format(value);
+    // A period running into January uses the days of both years.
+    final daysThisYear = _vacationTo.year == _date.year
+        ? _vacationDays
+        : DateTime.utc(_date.year, 12, 31)
+                .difference(DateTime.utc(_date.year, _date.month, _date.day))
+                .inDays +
+            1;
+    final perYear = [
+      (_date.year, daysThisYear),
+      if (_vacationTo.year != _date.year)
+        (_vacationTo.year, _vacationDays - daysThisYear),
+    ];
+    final tooMany = perYear.any((item) {
+      final remaining = employee?.vacationRemaining(item.$1);
+      return remaining != null && item.$2 > remaining;
+    });
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: _SheetPickerField(
+              label: t.isRussian ? 'Первый день' : 'Primer día',
+              value: text(_date),
+              icon: Icons.event_outlined,
+              onTap: _pickDate,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _SheetPickerField(
+              label: t.isRussian ? 'Последний день' : 'Último día',
+              value: text(_vacationTo),
+              icon: Icons.event_available_outlined,
+              onTap: _pickVacationTo,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (days, label) in [
+            (1, t.isRussian ? '1 день' : '1 día'),
+            (7, t.isRussian ? 'Неделя' : '1 semana'),
+            (14, t.isRussian ? '2 недели' : '2 semanas'),
+          ])
+            ChoiceChip(
+              label: Text(label),
+              selected: _vacationDays == days,
+              onSelected: (_) => setState(() => _setVacationDays(days)),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Text(
+        [
+          t.isRussian ? 'Выбрано дней: $_vacationDays' : 'Días: $_vacationDays',
+          for (final (year, _) in perYear)
+            if (employee?.vacationRemaining(year) case final remaining?)
+              t.isRussian
+                  ? 'осталось за $year год: $remaining'
+                  : 'quedan en $year: $remaining',
+        ].join(' · '),
+        style: TextStyle(
+          color: tooMany ? AnnaColors.danger : AnnaColors.muted,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -3006,34 +3303,44 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
                     onChanged: (value) => setState(() => _employeeId = value),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SheetPickerField(
-                          label: t.tr('Fecha'),
-                          value: dateText,
-                          icon: Icons.event_outlined,
-                          onTap: _pickDate,
+                  if (_isVacation)
+                    ..._vacationFields(
+                      t,
+                      localeCode,
+                      employees
+                          .where((employee) => employee.id == _employeeId)
+                          .firstOrNull,
+                    )
+                  else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SheetPickerField(
+                            label: t.tr('Fecha'),
+                            value: dateText,
+                            icon: Icons.event_outlined,
+                            onTap: _pickDate,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _SheetPickerField(
-                          label: t.tr('Inicio'),
-                          value: _startTime.format(context),
-                          icon: Icons.schedule,
-                          onTap: _pickStartTime,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _SheetPickerField(
+                            label: t.tr('Inicio'),
+                            value: _startTime.format(context),
+                            icon: Icons.schedule,
+                            onTap: _pickStartTime,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  _SheetPickerField(
-                    label: t.tr('Fin'),
-                    value: _endTime.format(context),
-                    icon: Icons.schedule_outlined,
-                    onTap: _pickEndTime,
-                  ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _SheetPickerField(
+                      label: t.tr('Fin'),
+                      value: _endTime.format(context),
+                      icon: Icons.schedule_outlined,
+                      onTap: _pickEndTime,
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     initialValue: _reason,
@@ -3044,7 +3351,7 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
                       prefixIcon: Icon(Icons.notes_outlined),
                     ),
                     items: [
-                      for (final reason in _pauseReasons)
+                      for (final reason in _reasons)
                         DropdownMenuItem(
                           value: reason,
                           child: Text(t.tr(reason)),
@@ -3057,21 +3364,23 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
                       setState(() => _reason = value);
                     },
                   ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _noteController,
-                    maxLength: 300,
-                    maxLines: 2,
-                    minLines: 1,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: t.isRussian
-                          ? 'Заметка (с кем, что, детали)'
-                          : 'Nota (con quién, qué, detalles)',
-                      prefixIcon: const Icon(Icons.edit_note_outlined),
+                  if (!_isVacation) ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _noteController,
+                      maxLength: 300,
+                      maxLines: 2,
+                      minLines: 1,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        labelText: t.isRussian
+                            ? 'Заметка (с кем, что, детали)'
+                            : 'Nota (con quién, qué, detalles)',
+                        prefixIcon: const Icon(Icons.edit_note_outlined),
+                      ),
                     ),
-                  ),
-                  if (!_isEditing) ...[
+                  ],
+                  if (!_isEditing && !_isVacation) ...[
                     const SizedBox(height: 14),
                     DropdownButtonFormField<_BlockRecurrence>(
                       initialValue: _recurrence,
@@ -3122,8 +3431,13 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
                       onPressed: _saving ? null : _save,
                       icon:
                           _saving ? const _ButtonSpinner() : Icon(Icons.check),
-                      label: Text(
-                          _isEditing ? t.tr('Guardar') : t.tr('Crear bloqueo')),
+                      label: Text(_isEditing
+                          ? t.tr('Guardar')
+                          : _isVacation
+                              ? (t.isRussian
+                                  ? 'Отметить отпуск'
+                                  : 'Marcar vacaciones')
+                              : t.tr('Crear bloqueo')),
                     ),
                   ),
                 ],
@@ -3137,10 +3451,18 @@ class _TimeBlockFormSheetState extends State<_TimeBlockFormSheet> {
 }
 
 class _EmployeeOption {
-  const _EmployeeOption({required this.id, required this.name});
+  const _EmployeeOption({
+    required this.id,
+    required this.name,
+    this.vacationByYear = const {},
+  });
 
   final String id;
   final String name;
+  final Map vacationByYear;
+
+  int? vacationRemaining(int year) =>
+      int.tryParse('${vacationByYear['$year'] ?? ''}');
 
   static _EmployeeOption? fromRecord(ApiRecord record) {
     final id = record.valueAsText('id') ?? record.valueAsText('pk');
@@ -3151,7 +3473,12 @@ class _EmployeeOption {
     final name = record.valueAsText('full_name') ??
         record.valueAsText('name') ??
         (composed.isNotEmpty ? composed : 'Empleado $id');
-    return _EmployeeOption(id: id, name: name);
+    final byYear = record.data['vacation_remaining_by_year'];
+    return _EmployeeOption(
+      id: id,
+      name: name,
+      vacationByYear: byYear is Map ? byYear : const {},
+    );
   }
 }
 
@@ -4233,9 +4560,8 @@ class _BookingPhotosSectionState extends State<_BookingPhotosSection> {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _uploadingType != null
-                    ? null
-                    : () => _addPhoto('before'),
+                onPressed:
+                    _uploadingType != null ? null : () => _addPhoto('before'),
                 icon: _uploadingType == 'before'
                     ? const SizedBox.square(
                         dimension: 16,
@@ -4868,7 +5194,8 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
             ),
           ),
         );
-        await launchUrl(Uri.parse(checkoutUrl), mode: LaunchMode.externalApplication);
+        await launchUrl(Uri.parse(checkoutUrl),
+            mode: LaunchMode.externalApplication);
       } else if (manualRefund) {
         messenger.showSnackBar(
           SnackBar(
@@ -5124,8 +5451,7 @@ class _BookingActionsSheetState extends State<_BookingActionsSheet> {
                 _DetailRow(t.tr('Fin'),
                     _formatDateTime(_displayEndAt, t.locale.languageCode)),
                 _DetailRow(t.tr('Estado'), booking.statusLabel),
-                _DetailRow(
-                    t.tr('Creada el'),
+                _DetailRow(t.tr('Creada el'),
                     _formatDateTime(booking.createdAt, t.locale.languageCode)),
                 if (booking.status != 'cancelled' &&
                     booking.lastEditedAt != null)
@@ -5744,6 +6070,7 @@ class _CalendarDayData {
             .map((item) => _CalendarEmployee.fromCalendarItem(
                   item,
                   employeeColorCache: employeeColorCache,
+                  date: DateFormat('yyyy-MM-dd').format(date),
                 ))
             .whereType<_CalendarEmployee>()
             .toList()
@@ -5811,6 +6138,7 @@ class _CalendarEmployee {
   static _CalendarEmployee? fromCalendarItem(
     Map item, {
     required Map<String, String> employeeColorCache,
+    String? date,
   }) {
     final employee = item['employee'];
     final employeeMap = employee is Map ? employee : item;
@@ -5841,6 +6169,7 @@ class _CalendarEmployee {
         item,
         employeeId: id,
         employeeName: name,
+        date: date,
       ),
     );
   }
@@ -5861,7 +6190,29 @@ class _TimeBlockView {
     this.startTime,
     this.endTime,
     this.note,
+    this.vacationFrom,
+    this.vacationTo,
   });
+
+  /// Thin strip for columns shared by several employees, where a full-day
+  /// vacation block would hide everybody else.
+  _TimeBlockView asVacationStrip(int index) => _TimeBlockView(
+        label: '$label · ${employeeName ?? ''}',
+        color: color,
+        top: index * 20.0,
+        height: 18,
+        editable: editable,
+        kind: kind,
+        employeeId: employeeId,
+        employeeName: employeeName,
+        date: date,
+        vacationFrom: vacationFrom,
+        vacationTo: vacationTo,
+      );
+
+  /// Vacation blocks: first and last day of the period; [date] is this day.
+  final String? vacationFrom;
+  final String? vacationTo;
 
   final String label;
   final String? note;
@@ -5878,7 +6229,7 @@ class _TimeBlockView {
   final String? endTime;
 }
 
-enum _TimeBlockKind { schedule, breakBlock, timeBlock }
+enum _TimeBlockKind { schedule, breakBlock, timeBlock, vacation }
 
 class _BookingView {
   const _BookingView({
@@ -5941,6 +6292,7 @@ class _BookingView {
   final String? source;
   final String? sourceLabel;
   final String? notes;
+
   /// List price of the service when the booking was made.
   final String? priceSnapshot;
 
@@ -6200,6 +6552,7 @@ List<_TimeBlockView> _timeBlocksFromEmployeeItem(
   Map item, {
   required String employeeId,
   required String employeeName,
+  String? date,
 }) {
   final blocks = <_TimeBlockView>[];
   final schedule = item['schedule'];
@@ -6246,6 +6599,25 @@ List<_TimeBlockView> _timeBlocksFromEmployeeItem(
         ),
       );
     }
+  }
+
+  final vacation = item['vacation'];
+  if (vacation is Map) {
+    blocks.add(
+      _TimeBlockView(
+        label: 'Vacaciones',
+        color: const Color(0xFF2F7F9E),
+        top: 0,
+        height: _calendarHeight,
+        editable: false,
+        kind: _TimeBlockKind.vacation,
+        employeeId: employeeId,
+        employeeName: employeeName,
+        date: date,
+        vacationFrom: _textFromMap(vacation, 'date_from'),
+        vacationTo: _textFromMap(vacation, 'date_to'),
+      ),
+    );
   }
 
   final timeBlocks = item['time_blocks'];

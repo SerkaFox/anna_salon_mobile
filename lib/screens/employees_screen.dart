@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import 'color_palette_picker.dart';
 import 'contact_actions.dart';
 import 'shared.dart';
+import 'vacation_actions.dart';
 
 class EmployeesScreen extends StatefulWidget {
   const EmployeesScreen({
@@ -837,12 +838,11 @@ class _EmployeeSelfServiceScheduleCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: employee.vacationDaysRemaining <= 0
-                    ? null
-                    : () => _requestVacationDay(context),
+                // The server checks what is left in each year.
+                onPressed: () => _requestVacation(context),
                 icon: const Icon(Icons.beach_access_outlined),
                 label: Text(
-                  t.isRussian ? 'Взять день отпуска' : 'Pedir vacaciones',
+                  t.isRussian ? 'Взять отпуск' : 'Pedir vacaciones',
                 ),
               ),
               OutlinedButton.icon(
@@ -861,25 +861,32 @@ class _EmployeeSelfServiceScheduleCard extends StatelessWidget {
     );
   }
 
-  Future<void> _requestVacationDay(BuildContext context) async {
+  Future<void> _requestVacation(BuildContext context) async {
     final t = AppLocalizations.of(context);
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: now,
-      firstDate: now,
-      lastDate: DateTime(now.year + 1),
+      firstDate: today,
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+      helpText: t.isRussian ? 'Дни отпуска' : 'Días de vacaciones',
     );
     if (picked == null || !context.mounted) return;
     try {
-      await api.setEmployeeVacationDay(employee.id, date: picked);
+      final saved = await saveVacation(
+        context,
+        api: api,
+        employeeId: employee.id,
+        from: picked.start,
+        to: picked.end,
+      );
+      if (!saved) return;
       onChanged();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(t.isRussian
-              ? 'День отпуска добавлен.'
-              : 'Día de vacaciones registrado.'),
+          content:
+              Text(t.isRussian ? 'Отпуск отмечен.' : 'Vacaciones registradas.'),
         ),
       );
     } on AnnaApiException catch (error) {

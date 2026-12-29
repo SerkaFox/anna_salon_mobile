@@ -1,7 +1,19 @@
-const appVersionName = '0.1.75';
-const appVersionBuild = 76;
+const appVersionName = '0.1.76';
+const appVersionBuild = 77;
 
 const appChangeLog = <AppChangeLogEntry>[
+  AppChangeLogEntry(
+    version: '0.1.76',
+    build: 77,
+    changesRu: [
+      'Календарь → «Новая пауза / блок» → причина «Отпуск»: один день, неделя, 2 недели или свои даты. Эти дни закрыты для записи и вычитаются из остатка отпуска.',
+      'Отпуск виден в календаре. Нажмите на него, чтобы убрать один день или весь период: дни вернутся в остаток.'
+    ],
+    changesEs: [
+      'Calendario → «Nueva pausa / bloqueo» → motivo «Vacaciones»: un día, una semana, 2 semanas u otras fechas. Esos días no admiten reservas y se descuentan de los días disponibles.',
+      'Las vacaciones se ven en el calendario. Tócalas para quitar un día o todo el periodo: los días vuelven al saldo.'
+    ],
+  ),
   AppChangeLogEntry(
     version: '0.1.75',
     build: 76,

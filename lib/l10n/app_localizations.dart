@@ -201,6 +201,7 @@ class AppLocalizations {
     'Reunion': 'Встреча',
     'Enfermedad': 'Болезнь',
     'Comida': 'Обед',
+    'Vacaciones': 'Отпуск',
     'Dias especiales': 'Особые дни',
     'Anadir dia especial': 'Добавить особый день',
     'Fecha': 'Дата',
